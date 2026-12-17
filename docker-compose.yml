@@ -72,9 +72,21 @@ services:
     image: nginx:1.27-alpine
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-    ports: ["${HTTP_PORT:-80}:80"]
+    # Sin puertos publicados: el 80/443 del host los tiene nginx-proxy (/root/NGINX),
+    # que llega a este contenedor por la red proxy-net con el nombre "vistori-nginx".
+    # Temporal mientras no haya dominio: acceso directo por http://IP:8081
+    ports: ["${HTTP_PORT:-8081}:80"]
+    networks:
+      default:
+      proxy-net:
+        aliases: [vistori-nginx]
     depends_on: [api-prod, app-prod]
     restart: unless-stopped
+
+networks:
+  proxy-net:
+    name: proxy-net
+    external: true
 
 volumes:
   db-data:
