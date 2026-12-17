@@ -1,0 +1,8 @@
+{
+  "plugins": ["react", "typescript", "import"],
+  "rules": {
+    "react/jsx-key": "error",
+    "react/react-in-jsx-scope": "off",
+    "no-unused-vars": "warn"
+  }
+}

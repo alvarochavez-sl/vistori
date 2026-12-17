@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f9fbfc" />
+    <script>
+      try {
+        var storedColorScheme = window.localStorage.getItem('mantine-color-scheme-value');
+        var colorScheme = storedColorScheme === 'light' || storedColorScheme === 'dark' || storedColorScheme === 'auto' ? storedColorScheme : 'light';
+        var computedColorScheme = colorScheme !== 'auto' ? colorScheme : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-mantine-color-scheme', computedColorScheme);
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', computedColorScheme === 'dark' ? '#101316' : '#f9fbfc');
+      } catch (error) {
+        console.warn('No se pudo restaurar el tema guardado.', error);
+      }
+    </script>
+    <title>Vistori</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
