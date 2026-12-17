@@ -36,6 +36,7 @@ async def lifespan(_: FastAPI):
     open_pool()
     for conn in get_conn():
         auth.bootstrap_admins(conn)
+        auth.bootstrap_soporte(conn)
     alto = asyncio.Event()
     tarea = asyncio.create_task(tareas.ciclo(alto)) if get_settings().tareas_segundos > 0 else None
     yield

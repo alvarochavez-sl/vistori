@@ -1,4 +1,4 @@
-import { Select } from '@mantine/core'
+import { Modal, PasswordInput, Select, TextInput } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 
@@ -16,6 +16,16 @@ const ERRORES: Record<string, string> = {
   estado_invalido: 'La sesión con Google se interrumpió. Inténtalo de nuevo.',
   google_error: 'Google no respondió. Inténtalo de nuevo en un momento.',
   google_no_configurado: 'El acceso con Google aún no está configurado en este servidor.',
+}
+
+function KeyIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="M10.7 12.3 19 4m-3 0 3 3m-5 2 2.5 2.5" />
+    </svg>
+  )
 }
 
 function GoogleG() {
@@ -37,6 +47,10 @@ export function LoginPage() {
   const config = useRecurso(() => authService.config(), [])
   const [correo, setCorreo] = useState<string | null>(null)
   const [entrando, setEntrando] = useState(false)
+  const [accesoAbierto, setAccesoAbierto] = useState(false)
+  const [accUsuario, setAccUsuario] = useState('')
+  const [accClave, setAccClave] = useState('')
+  const [accEntrando, setAccEntrando] = useState(false)
   const error = params.get('error')
   const destino = (location.state as { from?: string } | null)?.from ?? '/'
 
@@ -59,7 +73,21 @@ export function LoginPage() {
     }
   }
 
+  async function entrarAcceso() {
+    if (!accUsuario || !accClave || accEntrando) return
+    setAccEntrando(true)
+    try {
+      setUser(await authService.acceso(accUsuario.trim(), accClave))
+      navigate(destino, { replace: true })
+    } catch (e) {
+      notifyError(e)
+    } finally {
+      setAccEntrando(false)
+    }
+  }
+
   const google = config.data?.google ?? false
+  const accesoLocal = config.data?.acceso_local ?? false
 
   return (
     <main className="login">
@@ -109,6 +137,52 @@ export function LoginPage() {
         ) : null}
       </section>
       <p className="login-foot">El acceso lo da el administrador; Google sólo confirma quién eres.</p>
+
+      {accesoLocal ? (
+        <>
+          <button
+            type="button"
+            className="login-key"
+            aria-label="Acceso con usuario y contraseña"
+            title="Acceso"
+            onClick={() => setAccesoAbierto(true)}
+          >
+            <KeyIcon />
+          </button>
+          <Modal
+            opened={accesoAbierto}
+            onClose={() => setAccesoAbierto(false)}
+            title="Acceso"
+            centered
+            size="sm"
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void entrarAcceso()
+              }}
+              style={{ display: 'grid', gap: 12 }}
+            >
+              <TextInput
+                label="Usuario"
+                value={accUsuario}
+                onChange={(e) => setAccUsuario(e.currentTarget.value)}
+                autoComplete="username"
+                autoFocus
+              />
+              <PasswordInput
+                label="Contraseña"
+                value={accClave}
+                onChange={(e) => setAccClave(e.currentTarget.value)}
+                autoComplete="current-password"
+              />
+              <button type="submit" className="btn btn-primary" disabled={!accUsuario || !accClave || accEntrando}>
+                {accEntrando ? 'Entrando…' : 'Entrar'}
+              </button>
+            </form>
+          </Modal>
+        </>
+      ) : null}
     </main>
   )
 }

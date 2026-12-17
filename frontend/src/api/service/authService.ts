@@ -14,6 +14,10 @@ export const authService = {
     const { data } = await client.post('/auth/dev-login', { correo })
     return sessionUserSchema.parse(data)
   },
+  async acceso(usuario: string, clave: string) {
+    const { data } = await client.post('/auth/acceso', { usuario, clave })
+    return sessionUserSchema.parse(data)
+  },
   async logout() {
     await client.post('/auth/logout')
   },

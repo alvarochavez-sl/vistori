@@ -4,6 +4,9 @@ El usuario debe existir y estar activo en la tabla `usuario`: Google sólo
 confirma la identidad; quién entra y con qué roles lo decide el sistema.
 """
 
+import hashlib
+import hmac
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -27,6 +30,33 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 STATE_COOKIE = "vistori_oauth_state"
 JWT_ALG = "HS256"
+
+# Parámetros de scrypt (RFC 7914). Coste razonable para un login interactivo.
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P, _SCRYPT_DKLEN = 2**14, 8, 1, 32
+
+
+def hash_clave(clave: str) -> str:
+    """Devuelve `scrypt$<sal_hex>$<hash_hex>` con una sal nueva por contraseña."""
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(clave.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=_SCRYPT_DKLEN)
+    return f"scrypt${salt.hex()}${dk.hex()}"
+
+
+def verifica_clave(clave: str, almacenado: str | None) -> bool:
+    """Comprueba la contraseña contra el hash guardado, en tiempo constante."""
+    if not almacenado:
+        return False
+    try:
+        algo, salt_hex, hash_hex = almacenado.split("$")
+        if algo != "scrypt":
+            return False
+        dk = hashlib.scrypt(
+            clave.encode(), salt=bytes.fromhex(salt_hex),
+            n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=_SCRYPT_DKLEN,
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(dk, bytes.fromhex(hash_hex))
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +202,7 @@ def _touch_login(conn: Connection, user_id: int, sub: str | None = None, avatar:
 @router.get("/config")
 def auth_config(conn: Annotated[Connection, Depends(get_conn, scope="function")]):
     s = get_settings()
-    data: dict = {"google": s.google_enabled, "dev_login": s.dev_login_enabled}
+    data: dict = {"google": s.google_enabled, "dev_login": s.dev_login_enabled, "acceso_local": s.soporte_enabled}
     if s.dev_login_enabled:
         data["dev_usuarios"] = fetch_all(
             conn,
@@ -295,6 +325,35 @@ def dev_login_link(correo: str, conn: Annotated[Connection, Depends(get_conn, sc
     return response
 
 
+class AccesoIn(BaseModel):
+    usuario: str
+    clave: str
+
+
+# Hash señuelo (contraseña imposible) para igualar el tiempo cuando el usuario no existe
+_DUMMY_HASH = hash_clave(secrets.token_urlsafe(16))
+
+
+@router.post("/acceso")
+def acceso_local(body: AccesoIn, response: Response, conn: Annotated[Connection, Depends(get_conn, scope="function")]):
+    """Acceso alterno a Google con usuario y contraseña (también en producción)."""
+    if not get_settings().soporte_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    row = fetch_one(
+        conn,
+        "SELECT id, clave_hash FROM usuario WHERE lower(usuario_acceso) = lower(%s) AND activo",
+        (body.usuario.strip(),),
+    )
+    # Verifica siempre (incluso sin fila) para no filtrar qué usuarios existen por el tiempo de respuesta
+    if not verifica_clave(body.clave, row["clave_hash"] if row else _DUMMY_HASH) or not row:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o contraseña incorrectos.")
+    _touch_login(conn, row["id"])
+    _issue_session(response, row["id"])
+    user = load_user(conn, row["id"])
+    assert user
+    return user.to_public()
+
+
 @router.get("/me")
 def me(user: CurrentUser):
     return user.to_public()
@@ -334,4 +393,44 @@ def bootstrap_admins(conn: Connection) -> None:
             """,
             (user_id,),
         )
+    conn.commit()
+
+
+def bootstrap_soporte(conn: Connection) -> None:
+    """Crea o actualiza la cuenta de acceso local (usuario/contraseña) desde .env.
+
+    La contraseña se guarda con hash; el valor en claro sólo existe en la variable
+    de entorno. Si SOPORTE_USUARIO o SOPORTE_CLAVE están vacíos, no hace nada.
+    """
+    s = get_settings()
+    if not s.soporte_enabled:
+        return
+    clave_hash = hash_clave(s.soporte_clave)
+    row = fetch_one(conn, "SELECT id FROM usuario WHERE lower(usuario_acceso) = lower(%s)", (s.soporte_usuario,))
+    if row:
+        conn.execute(
+            "UPDATE usuario SET clave_hash = %s, nombre = %s, es_superadmin = true, activo = true WHERE id = %s",
+            (clave_hash, s.soporte_nombre, row["id"]),
+        )
+        user_id = row["id"]
+    else:
+        created = fetch_one(
+            conn,
+            """
+            INSERT INTO usuario (nombre, correo, usuario_acceso, clave_hash, es_superadmin)
+            VALUES (%s, %s, %s, %s, true)
+            RETURNING id
+            """,
+            (s.soporte_nombre, s.soporte_correo.lower(), s.soporte_usuario, clave_hash),
+        )
+        assert created
+        user_id = created["id"]
+    conn.execute(
+        """
+        INSERT INTO usuario_rol (usuario_id, rol_id)
+        SELECT %s, id FROM rol WHERE clave = 'ADMIN'
+        ON CONFLICT DO NOTHING
+        """,
+        (user_id,),
+    )
     conn.commit()

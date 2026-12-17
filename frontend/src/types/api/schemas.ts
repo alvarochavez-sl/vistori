@@ -30,6 +30,7 @@ export type SessionUser = z.infer<typeof sessionUserSchema>
 export const authConfigSchema = z.object({
   google: z.boolean(),
   dev_login: z.boolean(),
+  acceso_local: z.boolean().default(false),
   dev_usuarios: z.array(z.object({ correo: z.string(), nombre: z.string(), roles: z.string() })).optional(),
 })
 export type AuthConfig = z.infer<typeof authConfigSchema>

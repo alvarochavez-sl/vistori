@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     # Acceso de desarrollo sin Google (nunca en producción)
     dev_login: bool = False
 
+    # Acceso local con usuario y contraseña (alterno a Google, también en producción).
+    # Al arrancar se crea/actualiza una cuenta superusuario con estos datos. Deja
+    # SOPORTE_USUARIO o SOPORTE_CLAVE vacíos para apagarlo. La contraseña se guarda
+    # SIEMPRE con hash (scrypt + sal); el valor en claro sólo vive en .env.
+    soporte_usuario: str = ""
+    soporte_clave: str = ""
+    soporte_correo: str = "soporte@vistori.local"
+    soporte_nombre: str = "Soporte"
+
     # Correo de avisos (vacío = sin correo; los avisos quedan en la app)
     smtp_host: str = ""
     smtp_port: int = 587
@@ -63,6 +72,10 @@ class Settings(BaseSettings):
     @property
     def dev_login_enabled(self) -> bool:
         return self.dev_login and self.is_dev
+
+    @property
+    def soporte_enabled(self) -> bool:
+        return bool(self.soporte_usuario and self.soporte_clave)
 
     @property
     def admin_emails(self) -> list[str]:
