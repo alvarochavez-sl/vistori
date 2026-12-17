@@ -42,6 +42,17 @@ def hash_clave(clave: str) -> str:
     return f"scrypt${salt.hex()}${dk.hex()}"
 
 
+def firma_clave_valida(clave: str | None) -> bool:
+    """SIMULACIÓN de firma: la contraseña tecleada al aprobar debe coincidir con la de soporte.
+
+    Temporal, hasta conectar Google re-auth o TOTP. Comparación en tiempo constante.
+    """
+    esperada = get_settings().soporte_clave
+    if not esperada:
+        return True  # no configurada: no se exige (falla abierto para no bloquear aprobaciones)
+    return bool(clave) and hmac.compare_digest(clave, esperada)
+
+
 def verifica_clave(clave: str, almacenado: str | None) -> bool:
     """Comprueba la contraseña contra el hash guardado, en tiempo constante."""
     if not almacenado:
@@ -96,7 +107,7 @@ class SessionUser(BaseModel):
     def to_public(self) -> dict:
         data = self.model_dump()
         data["permisos"] = {"admin": self.es_admin, "suplentes": self.puede_suplentes, "bandeja": self.aprueba,
-                            "reportes": self.ve_reportes}
+                            "reportes": self.ve_reportes, "firma_clave": get_settings().firma_requiere_clave}
         return data
 
 

@@ -9,6 +9,7 @@ class ResolverIn(BaseModel):
     accion: Literal["aprobar", "devolver", "rechazar", "hecho"]
     comentario: str | None = Field(default=None, max_length=1000)
     referencia: str | None = Field(default=None, max_length=60)  # número de pedido, folio de factura...
+    clave: str | None = Field(default=None, max_length=200)      # confirmación de firma (simulación temporal)
 
     @field_validator("comentario", "referencia")
     @classmethod

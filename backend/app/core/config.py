@@ -78,6 +78,12 @@ class Settings(BaseSettings):
         return bool(self.soporte_usuario and self.soporte_clave)
 
     @property
+    def firma_requiere_clave(self) -> bool:
+        # SIMULACIÓN temporal de la firma: mientras no haya Google re-auth / TOTP, se confirma
+        # cada aprobación con la contraseña de soporte. Si no hay contraseña, no se exige (falla abierto).
+        return bool(self.soporte_clave)
+
+    @property
     def admin_emails(self) -> list[str]:
         return [e.strip().lower() for e in self.bootstrap_admin_emails.split(",") if e.strip()]
 

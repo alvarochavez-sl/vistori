@@ -1,4 +1,4 @@
-import { Textarea, TextInput } from '@mantine/core'
+import { PasswordInput, Textarea, TextInput } from '@mantine/core'
 import { Check, CheckCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -48,8 +48,11 @@ function Aprobacion({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) =>
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState<AccionAprobacion | null>(null)
   const [confirmaRechazo, setConfirmaRechazo] = useState(false)
+  const [clave, setClave] = useState('')
+  const [claveError, setClaveError] = useState<string | null>(null)
   const caja = useRef<HTMLTextAreaElement>(null)
   const user = useAuthStore((st) => st.user)
+  const pideFirma = user?.permisos.firma_clave ?? false
   const terminar = useAlTerminar(onCambio)
 
   const via = VIA[paso.via]?.(paso.en_nombre_de)
@@ -70,14 +73,21 @@ function Aprobacion({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) =>
       setConfirmaRechazo(true)
       return
     }
+    if (accion === 'aprobar' && pideFirma && !clave) {
+      setClaveError('Escribe tu contraseña para firmar.')
+      return
+    }
     setOcupado(accion)
     try {
-      const nuevo = await bandejaService.resolver(paso.id, accion, texto || null)
+      const nuevo = await bandejaService.resolver(paso.id, accion, texto || null, null, accion === 'aprobar' ? clave : null)
       const sigueAqui = nuevo.mi_paso === null && nuevo.pasos.some((p) => p.id === paso.id && p.estado === 'pendiente')
       notifyOk(sigueAqui ? `Firmaste ${s.folio}; falta la firma de los demás.` : `${s.folio} ${HECHO[accion]}.`)
+      setClave('')
       terminar(nuevo)
     } catch (e) {
-      setError(apiCampos(e).comentario ?? null)
+      const campos = apiCampos(e)
+      setError(campos.comentario ?? null)
+      if (campos.clave) setClaveError(campos.clave)
       notifyError(e)
       setConfirmaRechazo(false)
     } finally {
@@ -113,6 +123,17 @@ function Aprobacion({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) =>
         minRows={2}
         maxRows={6}
       />
+      {pideFirma ? (
+        <PasswordInput
+          label="Contraseña para firmar"
+          description="Confirma tu identidad para aprobar."
+          value={clave}
+          error={claveError}
+          onChange={(e) => { setClave(e.currentTarget.value); if (claveError) setClaveError(null) }}
+          maxLength={200}
+          autoComplete="off"
+        />
+      ) : null}
       <div className="respuesta-actions">
         <button type="button" className="btn btn-primary" onClick={() => void responder('aprobar')} disabled={ocupado !== null}>
           <Check aria-hidden="true" />
@@ -150,7 +171,10 @@ function Cumplimiento({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) 
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState<'hecho' | 'rechazar' | null>(null)
   const [confirmaRechazo, setConfirmaRechazo] = useState(false)
+  const [clave, setClave] = useState('')
+  const [claveError, setClaveError] = useState<string | null>(null)
   const caja = useRef<HTMLTextAreaElement>(null)
+  const pideFirma = useAuthStore((st) => st.user?.permisos.firma_clave ?? false)
   const terminar = useAlTerminar(onCambio)
   const via = VIA[paso.via]?.(paso.en_nombre_de)
   const faltaCertificado = paso.emite_certificado && !s.certificado
@@ -167,9 +191,14 @@ function Cumplimiento({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) 
       setConfirmaRechazo(true)
       return
     }
+    if (accion === 'hecho' && pideFirma && !clave) {
+      setClaveError('Escribe tu contraseña para firmar.')
+      return
+    }
     setOcupado(accion)
     try {
-      const nuevo = await bandejaService.resolver(paso.id, accion, texto || null, referencia.trim() || null)
+      const nuevo = await bandejaService.resolver(paso.id, accion, texto || null, referencia.trim() || null,
+        accion === 'hecho' ? clave : null)
       notifyOk(
         accion === 'rechazar'
           ? `${s.folio} rechazada.`
@@ -177,9 +206,12 @@ function Cumplimiento({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) 
             ? `${s.folio} cerrada: era el último paso.`
             : `${paso.nombre} listo en ${s.folio}.`,
       )
+      setClave('')
       terminar(nuevo)
     } catch (e) {
-      setError(apiCampos(e).comentario ?? null)
+      const campos = apiCampos(e)
+      setError(campos.comentario ?? null)
+      if (campos.clave) setClaveError(campos.clave)
       notifyError(e)
       setConfirmaRechazo(false)
     } finally {
@@ -232,6 +264,18 @@ function Cumplimiento({ s, onCambio }: { s: Solicitud; onCambio: (s: Solicitud) 
         minRows={2}
         maxRows={6}
       />
+      {pideFirma ? (
+        <PasswordInput
+          label="Contraseña para firmar"
+          description="Confirma tu identidad para marcar el paso como hecho."
+          value={clave}
+          error={claveError}
+          disabled={faltaCertificado}
+          onChange={(e) => { setClave(e.currentTarget.value); if (claveError) setClaveError(null) }}
+          maxLength={200}
+          autoComplete="off"
+        />
+      ) : null}
       <div className="respuesta-actions">
         <button
           type="button"

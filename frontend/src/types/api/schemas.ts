@@ -23,7 +23,8 @@ export const sessionUserSchema = z.object({
   marca: nullableStr,
   es_superadmin: z.boolean(),
   roles: z.array(rolSesionSchema),
-  permisos: z.object({ admin: z.boolean(), suplentes: z.boolean(), bandeja: z.boolean(), reportes: z.boolean() }),
+  permisos: z.object({ admin: z.boolean(), suplentes: z.boolean(), bandeja: z.boolean(), reportes: z.boolean(),
+    firma_clave: z.boolean().default(false) }),
 })
 export type SessionUser = z.infer<typeof sessionUserSchema>
 
@@ -730,6 +731,7 @@ export const vehiculoQbiSchema = z.object({
   vin_valido: z.boolean(),
   marca: nullableStr,
   modelo: nullableStr,
+  modelo_id: id.nullable(),
   anio: nullableStr,
   color: nullableStr,
   placas: nullableStr,

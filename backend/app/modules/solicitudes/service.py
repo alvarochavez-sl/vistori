@@ -55,6 +55,9 @@ def columnas_del_caso(caso: dict) -> set[str]:
     cols = {"cliente_nombre", "cliente_cuenta"}
     if caso["requiere_vin"]:
         cols.add("vin")
+        # El modelo se deriva del VIN (lo resuelve QBI): se guarda aunque el caso no lo pida
+        # como campo visible, para que llegue solo al certificado (p. ej. Mazda Care).
+        cols.add("modelo_id")
     if caso["pide_departamento"]:
         cols.add("departamento_id")
     if not caso["calcula_total"]:

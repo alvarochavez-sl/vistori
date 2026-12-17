@@ -21,9 +21,11 @@ async def buscar(
     marca_id: int | None = None,
 ):
     """Clientes con al menos un vehículo de la marca (la del usuario; el superusuario puede elegir)."""
-    return await service.buscar(q, service.marca_de(conn, user, marca_id))
+    marca = service.marca_de(conn, user, marca_id)
+    return await service.buscar(q, marca, service.mapa_modelos(conn, marca))
 
 
 @router.get("/{cuenta}/vehiculos")
 async def vehiculos(cuenta: str, user: CurrentUser, conn: Conn, marca_id: int | None = None):
-    return await service.vehiculos(cuenta, service.marca_de(conn, user, marca_id))
+    marca = service.marca_de(conn, user, marca_id)
+    return await service.vehiculos(cuenta, marca, service.mapa_modelos(conn, marca))

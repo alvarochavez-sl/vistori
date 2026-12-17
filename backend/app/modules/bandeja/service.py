@@ -7,7 +7,7 @@ aquí se decide qué se puede ver y se traducen los errores.
 from fastapi import HTTPException
 from psycopg import Connection
 
-from app.auth import SessionUser
+from app.auth import SessionUser, firma_clave_valida
 from app.modules.bandeja import repository as repo
 from app.modules.bandeja.schema import ResolverIn
 from app.modules.solicitudes import repository as solicitudes_repo
@@ -48,6 +48,12 @@ def resolver(conn: Connection, paso_id: int, body: ResolverIn, user: SessionUser
         raise HTTPException(
             422,
             {"mensaje": "Escribe el motivo: quien capturó la solicitud lo verá.", "campos": {"comentario": "Falta el motivo."}},
+        )
+    # Firma: aprobar y marcar como hecho confirman identidad con la contraseña (simulación temporal)
+    if body.accion in ("aprobar", "hecho") and not firma_clave_valida(body.clave):
+        raise HTTPException(
+            401,
+            {"mensaje": "Contraseña de firma incorrecta.", "campos": {"clave": "Contraseña incorrecta."}},
         )
     conn.execute(
         "SELECT fn_resolver_paso(%s, %s, %s, %s, %s)", (paso_id, user.id, body.accion, body.comentario, body.referencia)

@@ -90,6 +90,10 @@ export function ClienteYVin({ s, valores, set, errorDe, etiquetas, opciones, min
   function elegirVehiculo(v: VehiculoQbi | null) {
     set('vin', v?.vin ?? null)
     if (!v) return
+    // El modelo sale del VIN: se guarda en la solicitud aunque el caso no lo pida como campo
+    // visible (p. ej. Mazda Care), para que llegue solo al certificado. Si QBI no coincide con
+    // el catálogo, modelo_id viene null y se elige a mano más adelante.
+    if (v.modelo_id) set('modelo_id', v.modelo_id)
     // Datos de la unidad que el caso pida y estén vacíos
     if (s.columnas.includes('marca_modelo_anio') && !valores.marca_modelo_anio) {
       set('marca_modelo_anio', [v.marca, v.modelo, v.anio].filter(Boolean).join(' ').slice(0, 120) || null)

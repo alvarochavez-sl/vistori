@@ -12,8 +12,9 @@ export const bandejaService = {
     const { data } = await client.get('/bandeja/resumen')
     return resumenBandejaSchema.parse(data)
   },
-  async resolver(pasoId: number, accion: AccionAprobacion, comentario: string | null, referencia: string | null = null) {
-    const { data } = await client.post(`/bandeja/pasos/${pasoId}/resolver`, { accion, comentario, referencia })
+  async resolver(pasoId: number, accion: AccionAprobacion, comentario: string | null, referencia: string | null = null,
+                 clave: string | null = null) {
+    const { data } = await client.post(`/bandeja/pasos/${pasoId}/resolver`, { accion, comentario, referencia, clave })
     return solicitudSchema.parse(data)
   },
 }
